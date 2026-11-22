@@ -13,6 +13,7 @@
 #include <KTextEditor/View>
 
 #include <QFontMetricsF>
+#include <QGuiApplication>
 #include <QPaintDevice>
 #include <QPainter>
 
@@ -61,6 +62,9 @@ QFont noteFont(const KTextEditor::InlineNote &note)
 DiagnosticInlineNoteProvider::DiagnosticInlineNoteProvider(KTextEditor::Document *doc)
     : m_doc(doc)
 {
+#if KTEXTEDITOR_VERSION >= QT_VERSION_CHECK(6, 34, 0)
+    setClickable(false);
+#endif
     const auto views = m_doc->views();
     for (auto view : views) {
         view->registerInlineNoteProvider(this);
@@ -183,3 +187,26 @@ void DiagnosticInlineNoteProvider::paintInlineNote(const KTextEditor::InlineNote
     painter.setPen(color);
     painter.drawText(bg.adjusted(padding, 0., -padding, 0.), Qt::AlignLeft | Qt::AlignVCenter, text);
 }
+
+#if KTEXTEDITOR_VERSION < QT_VERSION_CHECK(6, 34, 0)
+void DiagnosticInlineNoteProvider::inlineNoteActivated(const KTextEditor::InlineNote &note, Qt::MouseButtons buttons, const QPoint &)
+{
+    if (!m_doc || !(buttons & Qt::LeftButton)) {
+        return;
+    }
+    const auto views = m_doc->views();
+    for (auto *view : views) {
+        if (view == note.view()) {
+            const auto targetPos = note.position();
+            if (QGuiApplication::keyboardModifiers() & Qt::ShiftModifier) {
+                const auto anchor = view->selection() ? view->selectionRange().start() : view->cursorPosition();
+                view->setSelection(KTextEditor::Range(anchor, targetPos));
+            } else {
+                view->removeSelection();
+            }
+            view->setCursorPosition(targetPos);
+            return;
+        }
+    }
+}
+#endif

@@ -9,6 +9,7 @@
 #include "kateprivate_export.h"
 
 #include <KTextEditor/InlineNoteProvider>
+#include <ktexteditor_version.h>
 
 #include <QFontMetricsF>
 #include <QPointer>
@@ -48,6 +49,9 @@ public:
     QList<int> inlineNotes(int line) const override;
     QSize inlineNoteSize(const KTextEditor::InlineNote &note) const override;
     void paintInlineNote(const KTextEditor::InlineNote &note, QPainter &painter, Qt::LayoutDirection direction) const override;
+#if KTEXTEDITOR_VERSION < QT_VERSION_CHECK(6, 34, 0)
+    void inlineNoteActivated(const KTextEditor::InlineNote &note, Qt::MouseButtons buttons, const QPoint &globalPos) override;
+#endif
 
 private:
     struct Entry {

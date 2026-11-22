@@ -8,6 +8,7 @@
 #include <KTextEditor/Document>
 #include <KTextEditor/Editor>
 #include <KTextEditor/MovingRange>
+#include <KTextEditor/View>
 
 #include <QFontMetricsF>
 #include <QGuiApplication>
@@ -24,6 +25,7 @@ private Q_SLOTS:
     void noteFollowsEdits();
     void mostSevereFirstAndCountKept();
     void emptyMessageIgnored();
+    void clickMovesCursorToEndOfLine();
 
 private:
     struct Fixture {
@@ -97,6 +99,31 @@ void DiagnosticInlineNotesTest::emptyMessageIgnored()
     Fixture f(QStringLiteral("int a;\n"));
     f.add({0, 0, 0, 3}, QStringLiteral("\n  \n"), DiagnosticSeverity::Error);
     QVERIFY(f.notes->inlineNotes(0).isEmpty());
+}
+
+void DiagnosticInlineNotesTest::clickMovesCursorToEndOfLine()
+{
+    Fixture f(QStringLiteral("int a;\nint b = x;\n"));
+    std::unique_ptr<KTextEditor::View> view(f.doc->createView(nullptr));
+    view->resize(600, 200);
+    view->show();
+    QVERIFY(QTest::qWaitForWindowExposed(view.get()));
+
+    f.add({1, 8, 1, 9}, QStringLiteral("use of undeclared identifier"), DiagnosticSeverity::Error);
+    f.notes->notifyChanged();
+
+    view->setCursorPosition({0, 0});
+    const int eolCol = f.doc->lineLength(1);
+    const QPoint eolPoint = view->cursorToCoordinate({1, eolCol}) + QPoint(8, 2);
+
+    QWidget *target = view->childAt(eolPoint);
+    if (!target) {
+        target = view.get();
+    }
+    const QPoint targetPos = target->mapFrom(view.get(), eolPoint);
+    QTest::mouseClick(target, Qt::LeftButton, Qt::NoModifier, targetPos);
+
+    QCOMPARE(view->cursorPosition(), KTextEditor::Cursor(1, eolCol));
 }
 
 #include "diagnostic_inline_notes_test.moc"
